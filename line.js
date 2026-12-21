@@ -7,6 +7,7 @@ looker.plugins.visualizations.add({
     show_area: {type:'boolean',label:'Mostrar área abaixo da linha',default:true,section:'Aparência'},
     show_points: {type:'boolean',label:'Mostrar pontos',default:true,section:'Aparência'},
     show_grid: {type:'boolean',label:'Mostrar linhas de referência',default:true,section:'Aparência'},
+    show_tooltip: {type:'boolean',label:'Mostrar tooltip',default:true,section:'Interação'},
     show_values: {type:'boolean',label:'Mostrar valor nos pontos',default:false,section:'Aparência'},
     avoid_overlap: {type:'boolean',label:'Ajustar rótulos automaticamente',default:true,section:'Valores'},
     show_axis: {type:'boolean',label:'Mostrar valores dos eixos',default:true,section:'Aparência'},
@@ -68,7 +69,7 @@ looker.plugins.visualizations.add({
       var fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:decimals});
       function y(v){return top+(max-v)/(max-min)*ph;}
       function x(i){return items.length===1?left+pw/2:left+pw*i/(items.length-1);}
-      var wrapper=document.createElement('div');wrapper.style.cssText='width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;';
+      var wrapper=document.createElement('div');wrapper.style.cssText='position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;';
       var chart=svg('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':(measures[0].label_short||measures[0].label||'Valor')+' por '+(dims[0].label_short||dims[0].label||'período'),preserveAspectRatio:'xMidYMid meet'});
       chart.style.width='100%';chart.style.height='100%';
       for(var t=0;t<=steps;t++){
@@ -119,7 +120,7 @@ looker.plugins.visualizations.add({
         }
       }
       points.forEach(function(p,j){
-        var item=items[j], group=svg('g',{}), tip=svg('title',{});tip.textContent=item.label+': '+fmt.format(item.value);group.appendChild(tip);
+        var item=items[j], group=svg('g',{});
         group.appendChild(svg('circle',{cx:p.x,cy:p.y,r:12,fill:'transparent'}));
         if(config.show_points!==false||items.length===1){group.appendChild(svg('circle',{cx:p.x,cy:p.y,r:pointSize,fill:config.filled_points===true?color:'#ffffff',stroke:color,'stroke-width':2.5}));}
         if(valueVisible[j]){group.appendChild(text(valueX[j],p.y-12,fmt.format(item.value),{'text-anchor':'middle',fill:valueColor,'font-weight':600,'font-size':12}));}
@@ -129,6 +130,43 @@ looker.plugins.visualizations.add({
         }
       });
       wrapper.appendChild(chart);element.appendChild(wrapper);
+      if(config.show_tooltip!==false){
+        var tooltip=document.createElement('div');
+        tooltip.style.cssText='position:absolute;display:none;pointer-events:none;z-index:10;background:#fff;color:#172b3a;border:1px solid #dce8e5;border-radius:8px;padding:9px 12px;font:12px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.15);white-space:nowrap;';
+        tooltip.setAttribute('role','tooltip');
+        var tipDate=document.createElement('div'), tipValue=document.createElement('div');
+        tipDate.style.cssText='color:#637780;margin-bottom:4px;';
+        tipValue.style.cssText='font-weight:600;';
+        tooltip.appendChild(tipDate);tooltip.appendChild(tipValue);wrapper.appendChild(tooltip);
+        var guide=svg('line',{y1:top,y2:top+ph,stroke:color,'stroke-width':1,'stroke-dasharray':'4 4',opacity:0.45,'pointer-events':'none'});
+        var marker=svg('circle',{r:5,fill:'#fff',stroke:color,'stroke-width':2.5,'pointer-events':'none'});
+        guide.style.display='none';marker.style.display='none';chart.appendChild(guide);chart.appendChild(marker);
+        var overlay=svg('rect',{x:left,y:top,width:pw,height:ph,fill:'transparent','pointer-events':'all'});chart.appendChild(overlay);
+        function hideTip(){tooltip.style.display='none';guide.style.display='none';marker.style.display='none';}
+        function showTip(event){
+          var matrix=chart.getScreenCTM(); if(!matrix)return;
+          var cursor=chart.createSVGPoint();cursor.x=event.clientX;cursor.y=event.clientY;
+          var local=cursor.matrixTransform(matrix.inverse());
+          var idx=items.length===1?0:Math.round((local.x-left)/pw*(items.length-1));
+          idx=Math.max(0,Math.min(items.length-1,idx));
+          var p=points[idx], item=items[idx];
+          tipDate.textContent=item.label;
+          tipValue.textContent=(measures[0].label_short||measures[0].label||'Valor')+': '+fmt.format(item.value);
+          guide.setAttribute('x1',p.x);guide.setAttribute('x2',p.x);guide.style.display='';
+          marker.setAttribute('cx',p.x);marker.setAttribute('cy',p.y);marker.style.display='';
+          tooltip.style.display='block';
+          var b=wrapper.getBoundingClientRect(), screen=chart.createSVGPoint();screen.x=p.x;screen.y=p.y;screen=screen.matrixTransform(matrix);
+          var tx=screen.x-b.left+12,ty=screen.y-b.top-tooltip.offsetHeight-10;
+          if(tx+tooltip.offsetWidth>b.width-4)tx=screen.x-b.left-tooltip.offsetWidth-12;
+          tx=Math.max(4,Math.min(tx,b.width-tooltip.offsetWidth-4));
+          if(ty<4)ty=screen.y-b.top+12;
+          ty=Math.max(4,Math.min(ty,b.height-tooltip.offsetHeight-4));
+          tooltip.style.left=tx+'px';tooltip.style.top=ty+'px';
+        }
+        overlay.addEventListener('pointermove',showTip);
+        overlay.addEventListener('pointerleave',hideTip);
+        overlay.addEventListener('pointercancel',hideTip);
+      }
     } catch(error) {this.addError({title:'Erro ao renderizar o gráfico',message:String(error.message||error)});} finally {done();}
   }
 });
