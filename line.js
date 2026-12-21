@@ -48,6 +48,9 @@ looker.plugins.visualizations.add({
         if(v===null||v===undefined)continue;
         if(typeof v!=='number'||!isFinite(v)){this.addError({title:'Valor inválido',message:'A medida ou cálculo deve ser numérico.'});return;}
         var label=d&&d.rendered!=null?String(d.rendered):d&&d.value!=null?String(d.value):'Sem data';
+        // Formata somente datas ISO completas, sem alterar a ordem dos dados.
+        var dateMatch=label.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if(dateMatch) label=dateMatch[3]+'/'+dateMatch[2]+'/'+dateMatch[1];
         items.push({label:label,value:v});
       }
       if(!items.length){element.textContent='Nenhum valor disponível para exibir.';return;}
