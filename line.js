@@ -8,6 +8,7 @@ looker.plugins.visualizations.add({
     show_points: {type:'boolean',label:'Mostrar pontos',default:true,section:'Aparência'},
     show_grid: {type:'boolean',label:'Mostrar linhas de referência',default:true,section:'Aparência'},
     show_values: {type:'boolean',label:'Mostrar valor nos pontos',default:false,section:'Aparência'},
+    avoid_overlap: {type:'boolean',label:'Ajustar rótulos automaticamente',default:true,section:'Valores'},
     show_axis: {type:'boolean',label:'Mostrar valores dos eixos',default:true,section:'Aparência'},
     start_zero: {type:'boolean',label:'Iniciar eixo vertical em zero',default:true,section:'Eixo vertical'},
     line_width: {type:'number',label:'Espessura da linha (1 a 6)',default:3,section:'Aparência'},
@@ -84,16 +85,47 @@ looker.plugins.visualizations.add({
       if(points.length>1)chart.appendChild(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':thickness,'stroke-dasharray':config.dashed_line===true?'8 6':'none','stroke-linejoin':'round','stroke-linecap':'round'}));
       if(config.x_title)chart.appendChild(text(left+pw/2,H-3,String(config.x_title),{'text-anchor':'middle'}));
       if(config.y_title){var yt=text(15,top+ph/2,String(config.y_title),{'text-anchor':'middle',transform:'rotate(-90 15 '+(top+ph/2)+')'});chart.appendChild(yt);}
-      var labelEvery=Math.max(1,Math.ceil(items.length/Math.round(number(config.x_labels,7,2,20))));
+      // Reserva espaço para os rótulos dos valores sem alterar os dados da série.
+      // Primeiro e último têm prioridade; os demais são exibidos apenas se couberem.
+      var valueVisible = {}, valueX = {}, occupied = [];
+      function boxOverlaps(a,b){return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;}
+      function includeValue(j){
+        var p=points[j], label=fmt.format(items[j].value), width=Math.max(20,label.length*7.5+10);
+        var cx=Math.max(width/2+2,Math.min(W-width/2-2,p.x));
+        var box={left:cx-width/2,right:cx+width/2,top:p.y-27,bottom:p.y-7};
+        if(config.avoid_overlap!==false && occupied.some(function(other){return boxOverlaps(box,other);}))return;
+        occupied.push(box);valueVisible[j]=true;valueX[j]=cx;
+      }
+      if(config.show_values===true){
+        includeValue(0);
+        if(points.length>1)includeValue(points.length-1);
+        for(var j=1;j<points.length-1;j++)includeValue(j);
+      }
+      // Seleciona datas respeitando a largura estimada e mantém as extremidades.
+      var maxLabels=Math.round(number(config.x_labels,7,2,20)), axisVisible={}, axisBoxes=[];
+      function includeAxis(j){
+        var label=items[j].label, width=Math.max(20,label.length*fontSize*0.62+10);
+        var cx=Math.max(width/2+2,Math.min(W-width/2-2,points[j].x));
+        var box={left:cx-width/2,right:cx+width/2,top:0,bottom:1};
+        if(axisBoxes.some(function(other){return boxOverlaps(box,other);}))return;
+        axisBoxes.push(box);axisVisible[j]=cx;
+      }
+      if(showX){
+        includeAxis(0);
+        if(points.length>1)includeAxis(points.length-1);
+        for(var k=1;k<maxLabels-1;k++){
+          var idx=Math.round(k*(points.length-1)/(maxLabels-1));
+          if(idx>0 && idx<points.length-1)includeAxis(idx);
+        }
+      }
       points.forEach(function(p,j){
         var item=items[j], group=svg('g',{}), tip=svg('title',{});tip.textContent=item.label+': '+fmt.format(item.value);group.appendChild(tip);
         group.appendChild(svg('circle',{cx:p.x,cy:p.y,r:12,fill:'transparent'}));
         if(config.show_points!==false||items.length===1){group.appendChild(svg('circle',{cx:p.x,cy:p.y,r:pointSize,fill:config.filled_points===true?color:'#ffffff',stroke:color,'stroke-width':2.5}));}
-        if(config.show_values===true){group.appendChild(text(p.x,p.y-12,fmt.format(item.value),{'text-anchor':'middle',fill:valueColor,'font-weight':600,'font-size':12}));}
+        if(valueVisible[j]){group.appendChild(text(valueX[j],p.y-12,fmt.format(item.value),{'text-anchor':'middle',fill:valueColor,'font-weight':600,'font-size':12}));}
         chart.appendChild(group);
-        if(showX&&(j%labelEvery===0||j===items.length-1)){
-          if(j===items.length-1&&j%labelEvery!==0&&j%labelEvery<labelEvery/2)return;
-          chart.appendChild(text(p.x,H-(config.x_title?30:16),item.label,{'text-anchor':'middle'}));
+        if(Object.prototype.hasOwnProperty.call(axisVisible,j)){
+          chart.appendChild(text(axisVisible[j],H-(config.x_title?30:16),item.label,{'text-anchor':'middle'}));
         }
       });
       wrapper.appendChild(chart);element.appendChild(wrapper);
