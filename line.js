@@ -61,7 +61,16 @@ looker.plugins.visualizations.add({
       var pointSize=number(config.point_size,4.5,2,10),fontSize=number(config.axis_font_size,12,8,22),steps=Math.round(number(config.grid_steps,4,2,8)),opacity=number(config.area_opacity,10,0,100)/100,decimals=Math.round(number(config.decimals,2,0,4));
       var showX=config.show_axis!==false&&config.show_x_axis!==false,showY=config.show_axis!==false&&config.show_y_axis!==false;
       var thickness=Number(config.line_width); if(!isFinite(thickness)||thickness<1||thickness>6)thickness=3;
-      var W=900,H=300,left=showY?72:20,right=25,top=config.show_values===true?32:20,bottom=showX?47:18; if(config.y_title)left+=20;if(config.x_title)bottom+=20;
+      var W = Math.max(150, element.clientWidth || 900);
+      var H = Math.max(120, element.clientHeight || 300);
+      
+      var left = showY ? 72 : 20;
+      var right = 25;
+      var top = config.show_values === true ? 32 : 20;
+      var bottom = showX ? 47 : 18;
+      
+      if (config.y_title) left += 20;
+      if (config.x_title) bottom += 20;
       var pw=W-left-right,ph=H-top-bottom, vals=items.map(function(x){return x.value;}),min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
       if(config.start_zero!==false){min=Math.min(min,0);max=Math.max(max,0);}
       if(min===max){var delta=Math.abs(min)*0.1||1;min-=delta;max+=delta;}
