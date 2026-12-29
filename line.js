@@ -3,6 +3,19 @@ looker.plugins.visualizations.add({
   id: 'linha_personalizada',
   label: 'Linha personalizada',
   options: {
+    chart_title: {
+      type: 'string',
+      label: 'Título do gráfico',
+      default: '',
+      section: 'Título'
+    },
+    
+    chart_subtitle: {
+      type: 'string',
+      label: 'Subtítulo do gráfico',
+      default: '',
+      section: 'Título'
+    },
     line_color: {type:'string',display:'color',label:'Cor da linha',default:'#22b89a',section:'Cores'},
     show_area: {type:'boolean',label:'Mostrar área abaixo da linha',default:true,section:'Aparência'},
     show_points: {type:'boolean',label:'Mostrar pontos',default:true,section:'Aparência'},
