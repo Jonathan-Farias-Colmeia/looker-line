@@ -3,19 +3,8 @@ looker.plugins.visualizations.add({
   id: 'linha_personalizada',
   label: 'Linha personalizada',
   options: {
-    chart_title: {
-      type: 'string',
-      label: 'Título do gráfico',
-      default: '',
-      section: 'Título'
-    },
-    chart_subtitle: {
-      type: 'string',
-      label: 'Subtítulo do gráfico',
-      default: '',
-      section: 'Título'
-    },
-    
+    chart_title: {type:'string',label:'Título do gráfico',default:'',section:'Título'},
+    chart_subtitle: {type:'string',label:'Subtítulo do gráfico',default:'',section:'Título'},
     line_color: {type:'string',display:'color',label:'Cor da linha',default:'#22b89a',section:'Cores'},
     show_area: {type:'boolean',label:'Mostrar área abaixo da linha',default:true,section:'Aparência'},
     show_points: {type:'boolean',label:'Mostrar pontos',default:true,section:'Aparência'},
@@ -74,16 +63,10 @@ looker.plugins.visualizations.add({
       var pointSize=number(config.point_size,4.5,2,10),fontSize=number(config.axis_font_size,12,8,22),steps=Math.round(number(config.grid_steps,4,2,8)),opacity=number(config.area_opacity,10,0,100)/100,decimals=Math.round(number(config.decimals,2,0,4));
       var showX=config.show_axis!==false&&config.show_x_axis!==false,showY=config.show_axis!==false&&config.show_y_axis!==false;
       var thickness=Number(config.line_width); if(!isFinite(thickness)||thickness<1||thickness>6)thickness=3;
-      var W = Math.max(150, element.clientWidth || 900);
-      var H = Math.max(120, element.clientHeight || 300);
-      
-      var left = showY ? 72 : 20;
-      var right = 25;
-      var top = config.show_values === true ? 32 : 20;
-      var bottom = showX ? 47 : 18;
-      
-      if (config.y_title) left += 20;
-      if (config.x_title) bottom += 20;
+      var titleText=String(config.chart_title||'').trim(), subtitleText=String(config.chart_subtitle||'').trim();
+      var headerHeight=titleText||subtitleText?56:0;
+      var W=Math.max(150,element.clientWidth||900), H=Math.max(120,(element.clientHeight||300)-headerHeight);
+      var left=showY?72:20,right=25,top=config.show_values===true?32:20,bottom=showX?47:18; if(config.y_title)left+=20;if(config.x_title)bottom+=20;
       var pw=W-left-right,ph=H-top-bottom, vals=items.map(function(x){return x.value;}),min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
       if(config.start_zero!==false){min=Math.min(min,0);max=Math.max(max,0);}
       if(min===max){var delta=Math.abs(min)*0.1||1;min-=delta;max+=delta;}
@@ -94,9 +77,16 @@ looker.plugins.visualizations.add({
       var fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:decimals});
       function y(v){return top+(max-v)/(max-min)*ph;}
       function x(i){return items.length===1?left+pw/2:left+pw*i/(items.length-1);}
-      var wrapper=document.createElement('div');wrapper.style.cssText='position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;';
+      var wrapper=document.createElement('div');wrapper.style.cssText='position:relative;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;';
+      if(headerHeight){
+        var header=document.createElement('div');
+        header.style.cssText='height:'+headerHeight+'px;flex-shrink:0;box-sizing:border-box;padding:12px 16px 0;font-family:Arial,sans-serif;overflow:hidden;';
+        if(titleText){var title=document.createElement('div');title.style.cssText='font-size:14px;font-weight:600;color:#263238;line-height:18px;';title.textContent=titleText;header.appendChild(title);}
+        if(subtitleText){var subtitle=document.createElement('div');subtitle.style.cssText='font-size:12px;color:#778894;line-height:16px;margin-top:3px;';subtitle.textContent=subtitleText;header.appendChild(subtitle);}
+        wrapper.appendChild(header);
+      }
       var chart=svg('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':(measures[0].label_short||measures[0].label||'Valor')+' por '+(dims[0].label_short||dims[0].label||'período'),preserveAspectRatio:'xMidYMid meet'});
-      chart.style.width='100%';chart.style.height='100%';
+      chart.style.width='100%';chart.style.height='calc(100% - '+headerHeight+'px)';chart.style.minHeight='0';chart.style.display='block';chart.style.flexShrink='0';
       for(var t=0;t<=steps;t++){
         var gy=top+ph*t/steps, gv=max-(max-min)*t/steps;
         if(config.show_grid!==false)chart.appendChild(svg('line',{x1:left,y1:gy,x2:W-right,y2:gy,stroke:gridColor,'stroke-width':1,'stroke-dasharray':config.grid_solid===true?'none':'4 5'}));
